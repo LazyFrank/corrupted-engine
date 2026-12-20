@@ -21,7 +21,10 @@ jobs:
       - run: python -m unittest discover -s tests
       - run: python dashboard/build.py
       - name: Verify public file allowlist
-        run: test -s _site/index.html && test "$(find _site -mindepth 1)" = _site/index.html
+        run: |
+          test -s _site/index.html && test -s _site/lab.json || exit 1
+          diff -u <(printf '%s\n' _site/index.html _site/lab.json) <(find _site -mindepth 1 | sort)
+          python -c 'import json; d=json.load(open("_site/lab.json")); assert d["schema"]==1 and len(d["experiments"])>=2'
       - run: python -m pip install playwright
       - run: python dashboard/check.py
       - uses: actions/upload-artifact@v4
@@ -54,23 +57,25 @@ jobs:
           SITE: ${{ steps.deploy.outputs.page_url }}
         run: |
           python - <<'PY'
-          import os, time
+          import os, time, json
           from urllib.request import urlopen
           from urllib.error import HTTPError, URLError
           base = os.environ["SITE"].rstrip("/") + "/"
           for attempt in range(6):
               try:
-                  for path in ("", "engine.py", "data/collection.json", "dashboard/template.html"):
+                  for path in ("", "lab.json", "engine.py", "data/collection.json", "dashboard/template.html"):
                       url = base + path + "?release=" + os.environ["GITHUB_SHA"] + "-" + str(attempt)
                       try:
                           with urlopen(url, timeout=12) as response:
                               status = response.status
+                              if path == "lab.json" and json.load(response).get("schema") != 1:
+                                  raise ValueError("Unexpected report")
                               if not path and b"<title>Corrupted Engine" not in response.read(2048):
                                   raise ValueError("Unexpected homepage")
                       except HTTPError as exc:
                           status = exc.code
                       print(path or "/", status, flush=True)
-                      if status != (404 if path else 200):
+                      if status != (200 if path in ("", "lab.json") else 404):
                           raise ValueError("Unexpected response for " + path)
                   break
               except (URLError, TimeoutError, ValueError):
