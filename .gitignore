@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 work/
 metadata/
+_site/
