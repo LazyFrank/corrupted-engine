@@ -22,4 +22,6 @@ def build():
     page=(ROOT/'dashboard/template.html').read_text().replace('/*DATA*/',json.dumps(data,separators=(',',':')).replace('<',r'\u003c'))
     out=ROOT/'_site';out.mkdir(exist_ok=True)
     (out/'index.html').write_text(page)
+    from dashboard.report import publish
+    publish(out,pilot,data)
 if __name__=='__main__': build()
