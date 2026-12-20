@@ -37,7 +37,15 @@ jobs:
             sleep 1
           done
           tail -5 "$RUNNER_TEMP/node.log"
-          timeout 240 ipfs get --progress=false -o metadata QmYRWWbTCrbWNyu37RxCmXggom3nm8HkKKC34YUdyjNLDe
+          root=QmYRWWbTCrbWNyu37RxCmXggom3nm8HkKKC34YUdyjNLDe
+          for host in trustless-gateway.link gateway.pinata.cloud dweb.link; do
+            echo "Requesting metadata CAR from $host"
+            if curl -fsSL --max-filesize 8388608 --max-time 35 -H 'Accept: application/vnd.ipld.car' "https://$host/ipfs/$root?format=car" -o "$RUNNER_TEMP/index.car" &&
+               ipfs dag import --pin-roots=false "$RUNNER_TEMP/index.car" &&
+               timeout 15 ipfs --offline dag stat "$root"; then break; fi
+          done
+          ipfs swarm peers | wc -l
+          timeout 100 ipfs get --progress=false -o metadata "$root"
           python engine.py import-dir metadata
           python engine.py plan
           python - <<'PYCODE'
