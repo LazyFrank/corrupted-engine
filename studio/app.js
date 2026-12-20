@@ -166,3 +166,14 @@ $('preset').onchange=async e=>{
  finally{e.target.value=''}
 };
 $('seed').onchange=()=>{$('seed').value=Math.min(999999,Math.max(0,Math.floor(+$('seed').value||0)));show()};
+import {pilotPack} from './pilot.js';
+$('pilot').onclick=async()=>{
+ stop();busy(true);
+ try{
+  const bytes=await pilotPack();
+  await load(new File([bytes],'Pilot.zip'));
+  save(bytes,'Pilot.zip');
+  $('msg').textContent='Experimental overlays loaded. #1390 earring · #960 cigarette. See README.txt inside Pilot.zip.'
+ }catch(e){$('msg').textContent='Could not load the two pilot sheets. Check the connection and retry.'}
+ finally{busy(false)}
+}
