@@ -17,7 +17,37 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: python collect.py
+      - name: Read metadata from IPFS peers
+        timeout-minutes: 7
+        run: |
+          set -eu
+          export IPFS_PATH="$RUNNER_TEMP/ipfs"
+          bundle=kubo_v0.35.0_linux-amd64.tar.gz
+          base=https://dist.ipfs.tech/kubo/v0.35.0
+          curl -fsSL --retry 2 "$base/$bundle" -o "$RUNNER_TEMP/$bundle"
+          curl -fsSL "$base/$bundle.sha512" -o "$RUNNER_TEMP/sum"
+          (cd "$RUNNER_TEMP" && echo "$(awk 'NR==1{print $1}' sum)  $bundle" | sha512sum -c - && tar xzf "$bundle" kubo/ipfs)
+          export PATH="$RUNNER_TEMP/kubo:$PATH"
+          ipfs init --profile=server
+          ipfs daemon > "$RUNNER_TEMP/node.log" 2>&1 &
+          node_pid=$!
+          trap 'kill "$node_pid" || true' EXIT
+          for i in {1..30}; do
+            if grep -q 'Daemon is ready' "$RUNNER_TEMP/node.log"; then break; fi
+            sleep 1
+          done
+          tail -5 "$RUNNER_TEMP/node.log"
+          timeout 240 ipfs get --progress=false -o metadata QmYRWWbTCrbWNyu37RxCmXggom3nm8HkKKC34YUdyjNLDe
+          python engine.py import-dir metadata
+          python engine.py plan
+          python - <<'PYCODE'
+          import json
+          inv=json.load(open('work/inventory.json'))
+          print('Indexed:',inv['indexed'],'Distinct images:',inv['distinct_image_uris'])
+          print('Trait value counts:',{k:len(v) for k,v in inv['trait_counts'].items()})
+          for r in json.load(open('work/experiments.json'))['ranked_experiments'][:15]:
+              print(r['trait'],r['value'],r['exact_pairs'],r['suggested_donor'],r['suggested_controls'])
+          PYCODE
       - if: always()
         run: |
           if test -s work/index.json; then
