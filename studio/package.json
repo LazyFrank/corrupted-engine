@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "esbuild": "^0.25.5",
+    "fflate": "^0.8.2",
+    "gifenc": "^1.0.3"
+  }
+}
