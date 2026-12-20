@@ -1,6 +1,37 @@
-# Corrupted Engine — recovery prototype v0.1
+# Corrupted Engine
 
-A metadata-first, memory-only original-GIF pipeline for a community art research project. No contract deployment, bulk GIF cache, or upload is performed. The initial IPFS directory listing was observed to contain 1,420 entries (~1.38 MB, metadata only). The supplied metadata for #333 was fetched and its original GIF observed at 1.25 MB. The actual collection bytes could not be fetched from the restricted coding environment: HTTPS IPFS requests returned HTTP 403 and a scan preflight returned HTTP 429. Accordingly, this package does **not** contain a recovered trait library or claim full-collection validation.
+All 1,420 numbered records were retrieved through a temporary Kubo node in [run 5](https://github.com/LazyFrank/corrupted-engine/actions/runs/50658891067). The [compact collection index](data/collection.json) contains each ID, IPFS image URI and 16 traits. All 1,420 image URIs are distinct. The [inventory](data/inventory.json) includes every value and count. These counts describe metadata. Image availability and independent reusability require separate tests.
+
+## Reproduce the analysis offline
+
+Install the dependencies below, then run `python compare.py` from the repository root to expand the index and write two comparison lists in work/. No gateway or wallet is needed.
+
+| Matching rule | Pairs |
+| --- | ---: |
+| One visual substitution with matching background | 241 |
+| Same rule allowing different backgrounds, including the 241 above | 420 |
+
+The strict set contains 175 head, 42 eye, 21 mouth, one beard, one earring and one smoke pair. Rarity and trait count are excluded. For example, #14 and #75 differ by Top Hat versus Hoodie. Only two strict comparisons have an absent accessory baseline. Those are #1390 vs #617 for Earring and #960 vs #225 for Cigarette. Run `python engine.py plan` after compare.py to reproduce the baseline shortlist.
+
+The **Measure matched animation pairs** workflow samples just those four GIFs through an ephemeral node. It stores timing, hashes and median difference maps as temporary diagnostics. Source GIFs remain outside Git and the artifacts. No contract has been deployed.
+
+## First extraction results
+
+[Run 7](https://github.com/LazyFrank/corrupted-engine/actions/runs/50659531185) decoded four 960 × 960 GIFs. Each had 16 frames at 50 ms per frame, giving a 0.8 second loop. Both pairs aligned at phase zero. The [measurements](data/pilot/results.json) record source hashes, crop bounds and phase scores.
+
+| Earring | Cigarette |
+| --- | --- |
+| ![Earring patch frames](data/pilot/patch-1390.png) | ![Cigarette patch frames](data/pilot/patch-960.png) |
+| [Median difference](data/pilot/difference-1390-617.png) | [Median difference](data/pilot/difference-960-225.png) |
+
+These 4 × 4 sheets are experimental. The earring includes some edge and hair pixels. The cigarette includes jaw fragments and excludes the drifting smoke plume. Differences in line placement, grain and color fringes remain across the rest of each pair. The crops and thresholds were selected for these pairs. Validate against another compatible character before reuse.
+
+After setup, expand the two sheets locally with these commands. Output folders must be new.
+
+```sh
+python unpack.py data/pilot 1390 work/earring
+python unpack.py data/pilot 960 work/cigarette
+```
 
 ## Setup
 
@@ -9,7 +40,7 @@ Python 3.10+; Windows PowerShell, macOS or Linux.
 ```sh
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
-python engine.py seed 333 examples/verified-333.json
+python compare.py
 ```
 
 ## Best way to avoid public gateway limits: native IPFS locally
@@ -71,12 +102,12 @@ This is an initial replacement-patch model, **not** a mathematically exact inver
 
 ## Validation and next steps
 
-The unit tests use synthetic animations (not original Punks) to validate phase alignment, metadata matching, rejection of confounds, patch persistence and exact re-composition on a known toy case. Next, run the real scan and inspect the ranked pairs, then test a real extraction against a held-out example of the same trait, review all animation frames and alpha edges, and characterize frame timing, global grain and displacement. Develop separate base/body and effects models before supporting arbitrary trait recombination. Confirm documented CC0 dedication and relevant rights before releasing reconstructed art.
+The tests check the actual metadata index and use synthetic animations to validate phase alignment, metadata matching, rejection of confounds, patch persistence and exact re-composition on a known toy case. Next, test a real extraction against a held-out example of the same trait, review all animation frames and alpha edges, and characterize frame timing, global grain and displacement. Develop separate base/body and effects models before supporting arbitrary trait recombination. Confirm documented CC0 dedication and relevant rights before releasing reconstructed art.
 
 IPFS is content-addressed but does not guarantee permanent availability; data can disappear if no node continues serving it. The user's current no-mirror preference is honored. A future preservation plan can use remote pinning without a bulk local art copy, if desired.
 
 ## GitHub Actions
 
-Run **Index collection metadata** from Actions. A push to main changing the workflow or collector also triggers a run. The runner verifies a Kubo distribution checksum, starts an ephemeral IPFS node, retrieves only the metadata directory and imports its numbered records. The JSON index, inventory, and ranked experiments are retained as a GitHub artifact for seven days. Check the indexed count before using any partial result.
+Run **Index collection metadata** from Actions. A push to main changing the workflow or collector also triggers a run. The runner uses the official Kubo container with a GitHub release fallback, starts an ephemeral IPFS node, retrieves only the metadata directory and imports its numbered records. The JSON index, inventory, and ranked experiments are retained as a GitHub artifact for seven days. Check the indexed count before using any partial result.
 
 The first public gateway run received HTTP 429 and 403. For local HTTP collection, run `python collect.py` from a fresh checkout. It tries a metadata TAR before individual requests. A local Kubo node is preferable if the gateway is throttled.
