@@ -77,4 +77,6 @@ IPFS is content-addressed but does not guarantee permanent availability; data ca
 
 ## GitHub Actions
 
-The metadata workflow runs on manual dispatch or changes to the workflow or collector on main. It tries a metadata-only TAR in memory, falls back to numbered records and saves JSON reports for seven days. An incomplete index fails the run while keeping partial results. The scan never fetches original GIFs. Run `python collect.py` in a fresh checkout for the same process locally.
+Run **Index collection metadata** from Actions. A push to main changing the workflow or collector also triggers a run. The runner verifies a Kubo distribution checksum, starts an ephemeral IPFS node, retrieves only the metadata directory and imports its numbered records. The JSON index, inventory, and ranked experiments are retained as a GitHub artifact for seven days. Check the indexed count before using any partial result.
+
+The first public gateway run received HTTP 429 and 403. For local HTTP collection, run `python collect.py` from a fresh checkout. It tries a metadata TAR before individual requests. A local Kubo node is preferable if the gateway is throttled.
