@@ -53,13 +53,19 @@ def inspect(row,tests):
     raw=subprocess.run(['ipfs','cat',cid],capture_output=True,check=True,timeout=70).stdout
     with Image.open(io.BytesIO(raw)) as im:
         if im.format!='GIF' or im.size!=(960,960) or im.n_frames!=16:raise ValueError('Unexpected geometry')
-        targets={k:[] for k in tests}
+        frames=np.empty((16,960,960,3),dtype=np.uint8)
         for i in range(16):
             im.seek(i)
             if im.info.get('duration')!=50: raise ValueError('Unexpected timing')
-            for key,(box,_) in tests.items():
-                targets[key].append(np.asarray(im.crop(box).convert('RGB')))
-    return {k:score(np.stack(targets[k]),tests[k][1]) for k in tests}
+            frames[i]=np.asarray(im.convert('RGB'))
+    from registration import align
+    output={}
+    for key,(box,tiles) in tests.items():
+        x,y,r,b=box
+        output[key]=score(frames[:,y:b,x:r],tiles)
+        output[key]['position']=align(frames,box,tiles)
+        output[key]['type']=row['traits']['Type']
+    return output
 
 def main():
     rows={r['id']:r for r in read_index().values()}
