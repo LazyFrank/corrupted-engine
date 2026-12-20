@@ -49,3 +49,32 @@ jobs:
       - uses: actions/configure-pages@v5
       - id: deploy
         uses: actions/deploy-pages@v5
+      - name: Verify dashboard and private source paths
+        env:
+          SITE: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          python - <<'PY'
+          import os, time
+          from urllib.request import urlopen
+          from urllib.error import HTTPError, URLError
+          base = os.environ["SITE"].rstrip("/") + "/"
+          for attempt in range(6):
+              try:
+                  for path in ("", "engine.py", "data/collection.json", "dashboard/template.html"):
+                      url = base + path + "?release=" + os.environ["GITHUB_SHA"] + "-" + str(attempt)
+                      try:
+                          with urlopen(url, timeout=12) as response:
+                              status = response.status
+                              if not path and b"<title>Corrupted Engine" not in response.read(2048):
+                                  raise ValueError("Unexpected homepage")
+                      except HTTPError as exc:
+                          status = exc.code
+                      print(path or "/", status, flush=True)
+                      if status != (404 if path else 200):
+                          raise ValueError("Unexpected response for " + path)
+                  break
+              except (URLError, TimeoutError, ValueError):
+                  if attempt == 5:
+                      raise
+                  time.sleep(10)
+          PY

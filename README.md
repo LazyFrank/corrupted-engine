@@ -1,5 +1,9 @@
 # Corrupted Engine
 
+[Open Recovery Lab](https://lazyfrank.github.io/corrupted-engine/) · [Deployment history](https://github.com/LazyFrank/corrupted-engine/actions/workflows/pages.yml)
+
+The dashboard rebuilds from committed measurements on main. Run `python dashboard/build.py` from the project root to generate `_site/index.html`. Only that file is published. Keep private data out of the generated page and leave the Pages source set to GitHub Actions.
+
 All 1,420 numbered records were retrieved through a temporary Kubo node in [run 5](https://github.com/LazyFrank/corrupted-engine/actions/runs/50658891067). The [compact collection index](data/collection.json) contains each ID, IPFS image URI and 16 traits. All 1,420 image URIs are distinct. The [inventory](data/inventory.json) includes every value and count. These counts describe metadata. Image availability and independent reusability require separate tests.
 
 ## Reproduce the analysis offline
