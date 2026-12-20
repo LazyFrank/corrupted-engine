@@ -4,6 +4,26 @@ from pathlib import Path
 import engine as e
 import numpy as np
 from PIL import Image
+from scipy.ndimage import binary_dilation, binary_closing, label
+
+def isolate(a,b,shift,box):
+    """Experimental accessory crop. Keep regions connected to a persistent change."""
+    x,y,x2,y2=box
+    left=a.frames[:,y:y2,x:x2].copy()
+    right=np.roll(b.frames[:,y:y2,x:x2],shift,axis=0)
+    delta=np.abs(left[...,:3].astype(np.int16)-right[...,:3]).max(axis=3)
+    stable=np.median(delta,axis=0)>70
+    blobs,count=label(binary_closing(stable,iterations=2))
+    if not count: raise ValueError('No persistent component')
+    core=blobs==(1+np.argmax(np.bincount(blobs.ravel())[1:]))
+    support=binary_dilation(core,iterations=10)
+    for frame,d in zip(left,delta):
+        components,n=label(binary_closing((d>42)&support,iterations=2))
+        selected=np.unique(components[core])
+        keep=np.isin(components,selected[selected>0]) & support
+        frame[~keep]=0
+    return left
+
 
 def read_index():
     data=e.load_json('data/collection.json')
@@ -40,6 +60,13 @@ if __name__=='__main__':
             try:
                 report,med=analyze(jobs[i].result(),jobs[j].result(),roi)
                 Image.fromarray(med.astype('uint8')).save(out/f'difference-{i}-{j}.png')
+                box=(216,598,293,704) if i==1390 else (600,674,900,808)
+                patch=isolate(jobs[i].result(),jobs[j].result(),report['aligned_phase'],box)
+                report['crop_xyxy']=box
+                report['visible_pixels']=np.count_nonzero(patch[...,3],axis=(1,2)).tolist()
+                if min(report['visible_pixels'])==0: raise ValueError('Empty frame')
+                sheet=np.vstack([np.hstack(patch[k:k+4]) for k in range(0,16,4)])
+                Image.fromarray(sheet).save(out/f'patch-{i}.png')
                 results[str(i)]=report
                 print('Measurement',i,report,flush=True)
             except Exception as exc:
