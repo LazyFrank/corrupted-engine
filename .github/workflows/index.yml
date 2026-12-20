@@ -22,11 +22,14 @@ jobs:
         run: |
           set -eu
           export IPFS_PATH="$RUNNER_TEMP/ipfs"
-          bundle=kubo_v0.35.0_linux-amd64.tar.gz
-          base=https://dist.ipfs.tech/kubo/v0.35.0
-          curl -fsSL --retry 2 "$base/$bundle" -o "$RUNNER_TEMP/$bundle"
-          curl -fsSL "$base/$bundle.sha512" -o "$RUNNER_TEMP/sum"
-          (cd "$RUNNER_TEMP" && echo "$(awk 'NR==1{print $1}' sum)  $bundle" | sha512sum -c - && tar xzf "$bundle" kubo/ipfs)
+          mkdir -p "$RUNNER_TEMP/kubo"
+          if timeout 60 docker pull ipfs/kubo:v0.35.0; then
+            cid=$(docker create ipfs/kubo:v0.35.0)
+            docker cp "$cid:/usr/local/bin/ipfs" "$RUNNER_TEMP/kubo/ipfs"
+            docker rm "$cid"
+          else
+            curl -fsSL --max-time 45 https://github.com/ipfs/kubo/releases/download/v0.35.0/kubo_v0.35.0_linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" kubo/ipfs
+          fi
           export PATH="$RUNNER_TEMP/kubo:$PATH"
           ipfs init --profile=server
           ipfs daemon > "$RUNNER_TEMP/node.log" 2>&1 &
@@ -40,12 +43,12 @@ jobs:
           root=QmYRWWbTCrbWNyu37RxCmXggom3nm8HkKKC34YUdyjNLDe
           for host in trustless-gateway.link gateway.pinata.cloud dweb.link; do
             echo "Requesting metadata CAR from $host"
-            if curl -fsSL --max-filesize 8388608 --max-time 35 -H 'Accept: application/vnd.ipld.car' "https://$host/ipfs/$root?format=car" -o "$RUNNER_TEMP/index.car" &&
+            if curl -fsSL --max-filesize 8388608 --max-time 20 -H 'Accept: application/vnd.ipld.car' "https://$host/ipfs/$root?format=car" -o "$RUNNER_TEMP/index.car" &&
                ipfs dag import --pin-roots=false "$RUNNER_TEMP/index.car" &&
                timeout 15 ipfs --offline dag stat "$root"; then break; fi
           done
           ipfs swarm peers | wc -l
-          timeout 100 ipfs get --progress=false -o metadata "$root"
+          timeout -k 5 65 ipfs get --progress=false -o metadata "$root"
           python engine.py import-dir metadata
           python engine.py plan
           python - <<'PYCODE'
