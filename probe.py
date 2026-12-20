@@ -63,6 +63,8 @@ if __name__=='__main__':
                 box=(216,598,293,704) if i==1390 else (600,674,900,808)
                 patch=isolate(jobs[i].result(),jobs[j].result(),report['aligned_phase'],box)
                 report['crop_xyxy']=box
+                from validate import evaluate
+                report["reconstruction"]=evaluate(out,i,jobs[i].result(),jobs[j].result(),patch,box,report["aligned_phase"])
                 report['visible_pixels']=np.count_nonzero(patch[...,3],axis=(1,2)).tolist()
                 if min(report['visible_pixels'])==0: raise ValueError('Empty frame')
                 sheet=np.vstack([np.hstack(patch[k:k+4]) for k in range(0,16,4)])
