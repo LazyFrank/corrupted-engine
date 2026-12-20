@@ -1,0 +1,49 @@
+name: Measure matched animation pairs
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/probe.yml", "probe.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Compare four GIFs in memory
+        timeout-minutes: 9
+        run: |
+          set -eu
+          export IPFS_PATH="$RUNNER_TEMP/ipfs"
+          mkdir -p "$RUNNER_TEMP/kubo"
+          if timeout 60 docker pull ipfs/kubo:v0.35.0; then
+            cid=$(docker create ipfs/kubo:v0.35.0)
+            docker cp "$cid:/usr/local/bin/ipfs" "$RUNNER_TEMP/kubo/ipfs"
+            docker rm "$cid"
+          else
+            curl -fsSL --max-time 45 https://github.com/ipfs/kubo/releases/download/v0.35.0/kubo_v0.35.0_linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" kubo/ipfs
+          fi
+          export PATH="$RUNNER_TEMP/kubo:$PATH"
+          ipfs init --profile=server
+          ipfs daemon > "$RUNNER_TEMP/node.log" 2>&1 &
+          node_pid=$!
+          trap 'kill "$node_pid" || true' EXIT
+          for i in {1..30}; do
+            if grep -q 'Daemon is ready' "$RUNNER_TEMP/node.log"; then break; fi
+            sleep 1
+          done
+          tail -5 "$RUNNER_TEMP/node.log"
+          python probe.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pair-measurements
+          path: measurements/
+          retention-days: 7
